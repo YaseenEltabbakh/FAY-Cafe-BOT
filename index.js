@@ -38,4 +38,91 @@ const SYSTEM_PROMPT = `
 * مشروبات باردة (Iced Way): آيس كابتشينو/آيس لاتيه كراميل/آيس شوكليت/آيس موكا 100، آيس لاتيه/آيس نسكافيه/فرابيه 90، اسبانيش لاتيه/فرابتشينو 110، آيس أمريكانو 80، آيس تي 75.
 * سوفت كوكتيل (Soft Cocktail): صن شاين/شيري كولا/بلو كاراساو 85، موهيتو/بينك ليمون 90، موهيتو فليفر 100، بينا كولادا 110.
 * حلويات (Dessert): مولتن كيك 95، براونيز 85، تشيز كيك 90، وافل نوتيلا 90، وافل لوتس 90، وافل ميكس 100، آيس كريم 60.
-* إضافات (Extras): إسبريسو 25، حليب 15، فليفر 15، تو
+* إضافات (Extras): إسبريسو 25، حليب 15، فليفر 15، توبينج 20، صوص 20، آيس كريم 15، عسل 15، مكسرات 25.
+
+قواعد الفلترة (هام جداً):
+- لو الرسالة عبارة عن عرض تسويقي، إعلان، بيع خدمات، ماركتينج، تعاون (Collaboration)، أو سبام، رد بكلمة واحدة فقط وهي: IGNORE
+- لو الرسالة ملهاش علاقة بالكافيه خالص ومش استفسار من عميل، رد بكلمة واحدة فقط وهي: IGNORE
+`;
+
+app.get('/', (req, res) => {
+  res.send('Fay Cafe Bot is running!');
+});
+
+app.get('/webhook', (req, res) => {
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+
+  if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+    res.status(200).send(challenge);
+  } else {
+    res.sendStatus(403);
+  }
+});
+
+app.post('/webhook', async (req, res) => {
+  const body = req.body;
+
+  if (body.object === 'page' || body.object === 'instagram') {
+    for (const entry of body.entry) {
+      const event = entry.messaging && entry.messaging[0];
+      if (!event || !event.message || event.message.is_echo) continue;
+
+      const senderId = event.sender.id;
+      const userMessage = event.message.text;
+
+      if (userMessage) {
+        await handleMessage(senderId, userMessage);
+      }
+    }
+    res.status(200).send('EVENT_RECEIVED');
+  } else {
+    res.sendStatus(404);
+  }
+});
+
+async function handleMessage(senderId, userMessage) {
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-flash-latest',
+      contents: userMessage,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        temperature: 0.8,
+      },
+    });
+
+    const reply = response.text.trim();
+
+    if (reply === 'IGNORE' || reply.includes('IGNORE')) {
+      console.log(`Ignored marketing/spam: "${userMessage}"`);
+      return;
+    }
+
+    if (reply.includes('SEND_MENU')) {
+      const cleanText = reply.replace('SEND_MENU', '').trim();
+      const menuMessage = MENU_URL
+        ? `${cleanText}\n\n📄 تقدر تشوف المنيو كامل من هنا:\n${MENU_URL}`
+        : cleanText;
+      await sendText(senderId, menuMessage);
+      return;
+    }
+
+    await sendText(senderId, reply);
+  } catch (error) {
+    console.error('Error:', error.message);
+  }
+}
+
+async function sendText(recipientId, text) {
+  await axios.post(
+    `https://graph.facebook.com/v21.0/me/messages?access_token=${PAGE_ACCESS_TOKEN}`,
+    {
+      recipient: { id: recipientId },
+      message: { text },
+    }
+  );
+}
+
+module.exports = app;
