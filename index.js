@@ -84,12 +84,17 @@ app.post('/webhook', async (req, res) => {
 
 async function handleMessage(senderId, userMessage) {
   try {
+    // إظهار علامة "يكتب الآن..." فوراً للعميل
+    await sendTyping(senderId, 'typing_on');
+
     const response = await ai.models.generateContent({
       model: 'gemini-flash-latest',
       contents: userMessage,
       config: {
         systemInstruction: SYSTEM_PROMPT,
         temperature: 0.8,
+        maxOutputTokens: 100,
+        thinkingConfig: { thinkingBudget: 0 },
       },
     });
 
@@ -97,6 +102,7 @@ async function handleMessage(senderId, userMessage) {
 
     if (reply === 'IGNORE' || reply.includes('IGNORE')) {
       console.log(`Ignored marketing/spam: "${userMessage}"`);
+      await sendTyping(senderId, 'typing_off');
       return;
     }
 
@@ -112,6 +118,21 @@ async function handleMessage(senderId, userMessage) {
     await sendText(senderId, reply);
   } catch (error) {
     console.error('Error:', error.message);
+    await sendTyping(senderId, 'typing_off');
+  }
+}
+
+async function sendTyping(recipientId, action) {
+  try {
+    await axios.post(
+      `https://graph.facebook.com/v21.0/me/messages?access_token=${PAGE_ACCESS_TOKEN}`,
+      {
+        recipient: { id: recipientId },
+        sender_action: action,
+      }
+    );
+  } catch (err) {
+    console.error('Typing indicator error:', err.message);
   }
 }
 
