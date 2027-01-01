@@ -92,7 +92,6 @@ async function handleMessage(senderId, userMessage) {
         systemInstruction: SYSTEM_PROMPT,
         temperature: 0.6,
         maxOutputTokens: 100,
-        thinkingConfig: { thinkingBudget: 0 },
       },
     });
 
