@@ -78,7 +78,7 @@ app.post('/webhook', async (req, res) => {
 async function handleMessage(senderId, userMessage) {
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-2.0-flash',
       contents: userMessage,
       config: {
         systemInstruction: SYSTEM_PROMPT,
