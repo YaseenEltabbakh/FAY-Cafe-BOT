@@ -86,7 +86,7 @@ async function handleMessage(senderId, userMessage) {
     await sendTyping(senderId, 'typing_on');
 
     const response = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
+      model: 'gemini-flash-lite-latest',
       contents: userMessage,
       config: {
         systemInstruction: SYSTEM_PROMPT,
